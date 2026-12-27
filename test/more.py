@@ -9,8 +9,10 @@ with P() as p:
     for i in range(5):
         c(f'.q >> nth={i}')
         if g.locator('.peek').count():c('.peek')
-        assert g.locator('#wa,[data-do=copy],[data-do=share]').count()==0,i
+        print(i,g.locator('.tag,h1').first.inner_text(),'share' if g.locator('.share').count() else 'no share',g.locator('[data-sh]').count(),g.locator('.sheet > .bad').count())
         c('.back')
+    c('.q >> nth=2');g.screenshot(path=O+'m5.png',full_page=True);c('[data-do=copy]');g.wait_for_timeout(1300);u=g.evaluate('navigator.clipboard.readText()').split()[-1];x=page(mk(),'demo client');x.goto(u);x.wait_for_selector('#sig');print('demo link opens','משפחת' in x.content() or 'דנה' in x.content());g.wait_for_selector('text=הלקוח פתח');print('demo opened seen')
+    c('.back');c('.q >> nth=4');print('approved demo msg has link','/h/' in g.inner_text('.share .msg'));c('.back')
     c('[data-go=settings]');print('next no',g.input_value('#b-no'));g.fill('#b-no','2500');print(g.inner_text('#no-h'));g.screenshot(path=O+'m2.png',full_page=True);c('[data-go=home]')
     c('[data-do=new]');g.fill('#q-client','רותי');c('[data-do=s2]');c('[data-flip=general]');g.screenshot(path=O+'m3.png',full_page=True)
     c('[data-do=s3]');print('blocked:',g.inner_text('[role=alert]'));g.fill('#q-gen','צביעת סלון ושני חדרים');c('[data-do=s3]');print('blocked:',g.inner_text('[role=alert]'));g.fill('#q-gnet','4000');print('total',g.inner_text('#tot'),'alerts',g.locator('[role=alert]').count());g.screenshot(path=O+'m4.png',full_page=True)
@@ -20,4 +22,4 @@ with P() as p:
     for i in range(5):g.fill(f'#i-p{i}','100')
     c('[data-flip=general]');print('sum',g.input_value('#q-gnet'));g.fill('#q-gnet','900');c('[data-flip=full]');print(g.inner_text('#tot'));c('[data-flip=general]');print(g.inner_text('#tot'));c('[data-do=regen]');print(g.inner_text('#tot'))
     g.fill('#q-paste','```\nפתיחה: שלום.\nצביעת קירות | 80 | מ"ר | 35 | שתי שכבות\nלא כלול: תיקונים\n```');print('paste',g.inner_text('[role=status]'),g.input_value('#q-gen')[-20:]);c('[data-do=undo]');print('undo','צביעת קירות' in g.input_value('#q-gen'))
-    c('.peek');print('no','הצעה 2501' in g.inner_text('.paper'));c('.back');c('[data-go=settings]');g.fill('#b-no','2500');print(g.inner_text('#no-h'));c('[data-do=undemo]');c('[data-go=home]');print('left',g.locator('.q').count());g.wait_for_timeout(900);g.reload();g.wait_for_selector('.q');print('reload',g.locator('.q').count());c('[data-go=settings]');print('next',g.input_value('#b-no'),g.evaluate('document.documentElement.scrollWidth'))
+    c('.peek');print('no','הצעה 2501' in g.inner_text('.paper'));c('.back');c('[data-go=settings]');g.fill('#b-no','2500');print(g.inner_text('#no-h'));c('[data-do=undemo]');c('[data-go=home]');print('left',g.locator('.q').count());x.reload();x.wait_for_selector('text=ההצעה לא זמינה');print('demo link closed');g.wait_for_timeout(900);g.reload();g.wait_for_selector('.q');print('reload',g.locator('.q').count());c('[data-go=settings]');print('next',g.input_value('#b-no'),g.evaluate('document.documentElement.scrollWidth'))
