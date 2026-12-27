@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function mine(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    // נתוני העסק: רק הבעלים
+    match /biz/{uid} {
+      allow read, write: if mine(uid);
+      match /quotes/{id} { allow read, write: if mine(uid); }
+    }
+
+    // קישור אישי ללקוח. המזהה אקראי, ואין דרך לקבל רשימה של קישורים
+    match /links/{token} {
+      allow get: if resource == null || mine(resource.data.owner)
+                 || resource.data.status == 'approved' || resource.data.expires > request.time;
+      allow list: if mine(resource.data.owner);
+
+      function fresh() {
+        let d = request.resource.data;
+        return mine(d.owner) && token.size() >= 20 && d.status == 'sent'
+          && d.sig == '' && d.by == '' && d.byAt == null && d.openedAt == null
+          && d.expires is timestamp && d.quote is map && d.biz is map
+          && d.keys().hasOnly(['owner','status','expires','quote','biz','sig','by','byAt','openedAt']);
+      }
+      allow create: if fresh();
+      // הבעלים מעדכן רק כל עוד לא נחתם
+      allow update: if resource.data.status == 'sent' && mine(resource.data.owner) && fresh();
+      allow delete: if mine(resource.data.owner);
+
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function live() { return resource.data.status == 'sent' && resource.data.expires > request.time; }
+      // הלקוח חותם פעם אחת, ולא יכול לשנות שום דבר אחר
+      allow update: if live() && changed().hasOnly(['status','by','sig','byAt'])
+        && request.resource.data.status == 'approved' && request.resource.data.byAt == request.time
+        && request.resource.data.by is string && request.resource.data.by.size() >= 2 && request.resource.data.by.size() <= 80
+        && request.resource.data.sig is string && request.resource.data.sig.size() < 200000
+        && request.resource.data.sig.matches('data:image/png;base64,[A-Za-z0-9+/=]+');
+      // סימון פתיחה ראשונה
+      allow update: if live() && resource.data.openedAt == null && changed().hasOnly(['openedAt'])
+        && request.resource.data.openedAt == request.time;
+    }
+  }
+}
