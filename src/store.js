@@ -2,7 +2,7 @@
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
-import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged } from 'firebase/auth';
+import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, reauthenticateWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator, doc, collection, getDoc, getDocs, writeBatch, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 // מפתח האתר של reCAPTCHA. ציבורי מטבעו. ריק: Gemini המובנה כבוי
@@ -24,7 +24,7 @@ export const signIn = () => DEV
 export async function leave() { await flush(); await signOut(auth); }
 
 const plain = o => JSON.parse(JSON.stringify(o));
-const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, look: S.look, chat: S.chat, how: S.how, kp: S.kp, use: S.use, no: S.no, next: S.next });
+const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, look: S.look, chat: S.chat, how: S.how, kp: S.kp, use: S.use, events: S.events, gcal: S.gcal, no: S.no, next: S.next });
 const millis = t => t?.toMillis?.() ?? null;
 
 export async function load() {
@@ -53,6 +53,13 @@ export async function flush() {
 }
 
 export const me = () => uid;
+// הרשאה זמנית מ-Google, לאותו חשבון שמחובר
+export async function googleToken(scope) {
+  if (DEV) return window.mockToken();
+  const p = new GoogleAuthProvider(); p.addScope(scope); p.setCustomParameters({ login_hint: auth.currentUser.email || '' });
+  try { const t = GoogleAuthProvider.credentialFromResult(await reauthenticateWithPopup(auth.currentUser, p))?.accessToken; if (!t) throw new Error('auth'); return t; }
+  catch (e) { throw Object.assign(new Error('google'), { code: /user-mismatch/.test(e.code) ? 'account' : /popup|cancelled/.test(e.code) ? 'popup' : 'auth' }); }
+}
 export async function gemini(msgs) {
   if (DEV) return window.mockGem(msgs);
   if (!SITE_KEY) throw Object.assign(new Error('off'), { code: 'off' });

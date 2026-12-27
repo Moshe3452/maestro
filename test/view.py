@@ -5,7 +5,7 @@ with P() as p:
     def page(x,n):
         x.add_init_script("navigator.canShare=()=>false");x.route(lambda u:'localhost' not in u,lambda r:r.abort());g=x.new_page();g.on('pageerror',lambda e:print('ERR',n,e));return g
     o=mk();o.add_init_script("window.TEST_USER='view-owner'");g=page(o,'owner');c=g.click;g.goto(B);c('[data-do=signin]');c('.kindp');c('.go');g.fill('#b-name','כהן שיפוצים');g.fill('#b-phone','050-5550100');c('[data-ai=claude]');c('[data-do=enter]')
-    c('[data-go=prices]');c('[data-pt=pack]');c('[data-pack="0"]');print('title',g.input_value('#q-title'));g.fill('#q-client','רותי כהן');g.fill('#q-phone','050-5550111');g.screenshot(path=O+'1.png');c('[data-do=s2]')
+    c('[data-go=settings]');c('.navrow');c('[data-pt=pack]');c('[data-pack="0"]');print('title',g.input_value('#q-title'));g.fill('#q-client','רותי כהן');g.fill('#q-phone','050-5550111');g.screenshot(path=O+'1.png');c('[data-do=s2]')
     for i in range(12):g.fill(f'#i-p{i}',str(1234+i))
     g.screenshot(path=O+'2.png');c('[data-do=s3]');g.fill('#q-notes','הערה גלויה');g.screenshot(path=O+'3.png',full_page=True)
     c('.peek');print('full lines',g.locator('.paper .line').count());full=g.locator('.tot strong').last.inner_text();c('[data-step="3"]')
