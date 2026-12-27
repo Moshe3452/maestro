@@ -1,14 +1,18 @@
 // שכבת הנתונים: כניסה, שמירה בענן וקישורים ללקוחות
 import { initializeApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 import { getAuth, connectAuthEmulator, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, connectFirestoreEmulator, doc, collection, getDoc, getDocs, writeBatch, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, serverTimestamp, Timestamp } from 'firebase/firestore';
 
-let auth, db, uid = null, saved = {}, timer = null, onError = () => {};
+// מפתח האתר של reCAPTCHA. ציבורי מטבעו. ריק: Gemini המובנה כבוי
+const SITE_KEY = '';
+let app, model, auth, db, uid = null, saved = {}, timer = null, onError = () => {};
 export async function init(fail) {
   onError = fail;
   // ב-Firebase Hosting ההגדרות מוגשות לבד, בלי להעתיק מפתחות לקוד
   const cfg = DEV ? { projectId: 'demo-pro', apiKey: 'demo', authDomain: 'localhost' } : await (await fetch('/__/firebase/init.json')).json();
-  const app = initializeApp(cfg);
+  app = initializeApp(cfg);
   auth = getAuth(app); auth.languageCode = 'he';
   db = initializeFirestore(app, DEV ? {} : { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   if (DEV) { connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true }); connectFirestoreEmulator(db, 'localhost', 8080); }
@@ -20,7 +24,7 @@ export const signIn = () => DEV
 export async function leave() { await flush(); await signOut(auth); }
 
 const plain = o => JSON.parse(JSON.stringify(o));
-const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, look: S.look, chat: S.chat, no: S.no, next: S.next });
+const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, look: S.look, chat: S.chat, how: S.how, kp: S.kp, use: S.use, no: S.no, next: S.next });
 const millis = t => t?.toMillis?.() ?? null;
 
 export async function load() {
@@ -48,6 +52,17 @@ export async function flush() {
   } catch (e) { saved = before; onError(e); }
 }
 
+export const me = () => uid;
+export async function gemini(msgs) {
+  if (DEV) return window.mockGem(msgs);
+  if (!SITE_KEY) throw Object.assign(new Error('off'), { code: 'off' });
+  if (!model) {
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(SITE_KEY), isTokenAutoRefreshEnabled: true });
+    model = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), { model: 'gemini-3.8-flash' });
+  }
+  try { return (await model.generateContent({ contents: msgs.map(m => ({ role: m.role === 'ai' ? 'model' : 'user', parts: [{ text: m.text }] })) })).response.text(); }
+  catch (e) { console.error(e); const t = String(e.message); throw Object.assign(e, { code: /429|quota/i.test(t) ? 'limit' : /50\d|overload/i.test(t) ? 'busy' : /403|app-check|appcheck/i.test(t) ? 'off' : 'bad' }); }
+}
 export const isMine = owner => owner === uid;
 export const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 // ללקוח עוברים רק השדות שבהצעה עצמה. בלי טלפון, תזכורות או הערות פנימיות

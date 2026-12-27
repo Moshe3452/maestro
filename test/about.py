@@ -21,4 +21,4 @@ with P() as p:
     c('nav [data-go=home]');c('[data-open]');print('quote opens there',g.get_attribute('#jump','href'));g.fill('#q-text','צבע לסלון')
     with x.expect_page() as q:c('#jump')
     q.value.close();g.bring_to_front();g.wait_for_timeout(900);g.reload();g.wait_for_selector('#q-paste');print('reload while at assistant: back in quote',g.input_value('#q-text'))
-    c('.back');c('nav [data-go=settings]');c('[data-ai=chatgpt]');print('per assistant',repr(g.input_value('#ai-chat')));u=jump();c('[data-ai=none]');print('none hides',g.locator('#ajump').count(),g.evaluate('document.documentElement.scrollWidth'))
+    c('.back');c('nav [data-go=settings]');c('[data-ai=chatgpt]');print('per assistant',repr(g.input_value('#ai-chat')));u=jump();c('[data-how=none]');print('none hides',g.locator('#ajump').count(),g.evaluate('document.documentElement.scrollWidth'))
