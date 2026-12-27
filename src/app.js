@@ -364,6 +364,8 @@ async function enter(u){
  stop=store.watchLinks(l=>{let ch=0;for(const x of l){const q=S.quotes.find(q=>q.token===x.token);if(!q||q.status==='draft')continue;if(q.status!==x.status||(q.openedAt||null)!==x.openedAt){Object.assign(q,x);ch=1}}if(ch){store.save(S);if(['home','view'].includes(S.view))draw()}});
 }
 const patience=()=>setTimeout(()=>{if(S.view==='wait'){S.slow=1;draw()}},8000);
+// דף ישן מהזיכרון של הדפדפן עם קוד חדש: מרעננים פעם אחת, ובכל מקרה לא נתקעים
+if(!$('over')){const o=document.createElement('div');o.id='over';document.body.append(o);try{if(!sessionStorage.fresh){sessionStorage.fresh=1;location.reload()}}catch{}}
 (async()=>{
  S.view='wait';draw();patience();
  try{await store.init(e=>{console.error(e);if(!CLIENT&&S.view!=='login'){S.note='השמירה לא הצליחה. צריך לבדוק את החיבור.';if(S.view==='home')draw()}})}catch{S.view=CLIENT?'gone':'login';return CLIENT?draw():fail('השירות לא זמין כרגע.')}

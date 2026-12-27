@@ -25,3 +25,7 @@ with P() as p:
     c('[data-menu] >> nth=0');c('[data-act=del]');print(g.inner_text('[role=status]'),g.locator('.q').count())
     c('[data-do=new]');print('look remembered');g.fill('#q-client','א');c('[data-step="3"]');print(g.locator('[data-mode=custom]').get_attribute('aria-pressed'))
     y2=mk();h=page(y2,'slow');h.add_init_script("window.TEST_USER='slow'");h.route('**/google.firestore.v1.Firestore/**',lambda r:None);h.goto(B);h.click('[data-do=signin]');h.wait_for_selector('[data-do=reload]',timeout=15000);print('slow load offers retry')
+    y3=mk();h=page(y3,'stale');n=[]
+    def old(r):
+        n.append(1);b=open('public/index.html',encoding='utf8').read();r.fulfill(body=b.replace('<div id="over"></div>','') if len(n)<9 else b,content_type='text/html')
+    h.route(B+'/',old);h.goto(B+'/');h.wait_for_selector('[data-do=signin]');print('stale page recovers, loads',len(n))
