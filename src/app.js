@@ -18,12 +18,17 @@ const $=i=>document.getElementById(i),app=$('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const nis=n=>{n=+n||0;return'₪'+n.toLocaleString('he-IL',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2})};
 const day=t=>new Date(t).toLocaleDateString('he-IL');
-const kind=()=>KINDS.find(k=>k.id===S.kind)||KINDS[0],ai=()=>AIS[S.ai];
+const kind=()=>KINDS.find(k=>k.id===S.kind)||KINDS[0],link0=()=>S.chat?.[S.ai]||'',ai=()=>{const a=AIS[S.ai];return a&&link0()?[a[0],link0()]:a};
+// שיחה או פרויקט קבועים אצל העוזר, במקום שיחה חדשה בכל פעם
+const chatLink=(k,v)=>{try{const u=new URL(String(v).trim());return u.protocol==='https:'&&!u.username&&u.hostname===new URL(AIS[k][1]).hostname&&u.pathname.length>5&&!/^\/(share|new)\b/.test(u.pathname)?(u.origin+u.pathname).slice(0,500):''}catch{return''}};
+const chatEx={claude:'https://claude.ai/project/...',chatgpt:'https://chatgpt.com/c/...',gemini:'https://gemini.google.com/app/...'};
+const again=()=>link0()?'זו בקשה חדשה. אין להשתמש במחירים, בלקוחות או בפרטים מבקשות קודמות.\n\n':'';
+const chatBox=()=>!AIS[S.ai]?'':`<label>איפה לפתוח ב-${AIS[S.ai][0]}?<input id="ai-chat" type="url" dir="ltr" inputmode="url" autocomplete="off" value="${esc(link0())}" placeholder="${chatEx[S.ai]}"></label><p class="s" id="ai-chat-h">${link0()?'כל בקשה תיפתח שם. מחיקת הכתובת מחזירה לשיחה חדשה בכל פעם.':`ריק: שיחה חדשה בכל פעם. כדי לרכז הכול במקום אחד, פותחים בדפדפן ${S.ai==='claude'?'פרויקט או שיחה':'שיחה'} ב-${AIS[S.ai][0]}, מעתיקים את הכתובת מלמעלה ומדביקים כאן.`}</p>`;
 const STAT={draft:'טיוטה',sent:'ממתינה',approved:'אושרה'};
-const fresh=()=>({view:'kind',kind:'',ai:'',biz:{name:'',phone:'',vat:true,about:'',email:'',logo:''},share:{image:false,pdf:false,link:true},look:null,menu:0,rem:0,sure:0,sel:null,trash:null,pt:'',pc:'',pick:'',prices:[],quotes:[],cur:null,next:101,step:1,f:'',at:0,text:'',paste:'',err:'',note:''});
+const fresh=()=>({view:'kind',kind:'',ai:'',biz:{name:'',phone:'',vat:true,about:'',email:'',logo:''},share:{image:false,pdf:false,link:true},look:null,chat:{},menu:0,rem:0,sure:0,sel:null,trash:null,pt:'',pc:'',pick:'',prices:[],quotes:[],cur:null,next:101,step:1,f:'',at:0,text:'',paste:'',err:'',note:''});
 let S=fresh();
 const LOCAL='pro-ui';
-const save=()=>{if(CLIENT)return;store.save(S);try{const{view,step,cur,text,paste,wait}=S;localStorage.setItem(LOCAL,JSON.stringify({view,step,cur,text,paste,wait}))}catch{}};
+const save=()=>{if(CLIENT)return;store.save(S);if(['wait','login'].includes(S.view))return;try{const{view,step,cur,text,paste,wait,aw}=S;localStorage.setItem(LOCAL,JSON.stringify({view,step,cur,text,paste,wait,aw}))}catch{}};
 const cur=()=>S.quotes.find(q=>q.id===S.cur);
 const isGen=q=>q.mode==='general',sumOf=q=>q.items.reduce((a,i)=>a+(+i.qty||0)*(+i.price||0),0);
 // בהצעה כללית: עד שמקלידים ידנית, התיאור והמחיר מחושבים מהעבודות
@@ -49,7 +54,7 @@ const picks=()=>`<div class="two">${Object.entries(AIS).map(([k,a])=>`<button cl
 
 // הבקשה שמועתקת לעוזר. בלי שם הלקוח ובלי הכתובת.
 const TAIL='כתוב עכשיו את ההצעה המלאה.';
-const prompt=()=>`אתה כותב הצעות מחיר עבור בעל מקצוע ותיק בתחום ${kind().name}. כתוב הצעה מלאה ומשכנעת, שהלקוח יבין ממנה בדיוק מה הוא מקבל.
+const prompt=()=>`${again()}אתה כותב הצעות מחיר עבור בעל מקצוע ותיק בתחום ${kind().name}. כתוב הצעה מלאה ומשכנעת, שהלקוח יבין ממנה בדיוק מה הוא מקבל.
 
 מה צריך לעשות:
 ${S.text.trim()}
@@ -199,7 +204,7 @@ home:()=>{const w=S.quotes.filter(q=>q.status==='sent'),dues=S.quotes.filter(due
 prices:()=>{const cs=kind().cats,c=cs[S.pc]?S.pc:Object.keys(cs)[0],has=n=>S.prices.some(p=>p.name===n);return`<h1>מחירון</h1><div class="chips">${[['',`המחירון שלי (${S.prices.length})`],['cat','עבודות לתחום'],['pack','הצעות מוכנות']].map(([k,t])=>`<button data-pt="${k}" aria-pressed="${S.pt===k}">${t}</button>`).join('')}</div>`+CUT+(S.pt==='cat'?`<p class="s">עבודות נפוצות ב${kind().name}, במחיר 0. מוסיפים למחירון שלך וקובעים מחיר.</p><div class="chips lite">${Object.keys(cs).map(k=>`<button data-pc="${k}" aria-pressed="${k===c}">${k}</button>`).join('')}</div><section>${cs[c].map(([n,u,d],i)=>`<div class="w"><div><b>${n}</b><p class="s">${d}</p><p class="s">₪0 ל${u}</p></div>${has(n)?'<span class="tag approved">במחירון</span>':`<button class="add" data-cadd="${i}" aria-label="הוספת ${n}">הוספה</button>`}</div>`).join('')}</section>${cs[c].every(x=>has(x[0]))?'':`<button class="alt" data-do="addcat">להוסיף את כל הקבוצה</button>`}`
 :S.pt==='pack'?`<p class="s">הצעה מוכנה עם העבודות והפירוט, במחיר 0. מחיר שכבר קבעת במחירון ייכנס לבד.</p><section>${kind().packs.map(([n,l],i)=>`<div class="w"><div><b>${n}</b><p class="s">${l.join(', ')}</p></div><button class="add" data-pack="${i}" aria-label="הצעה חדשה: ${n}">הוספה</button></div>`).join('')}</section>`
 :(S.prices.length?`<p class="s">המחירון מצורף לבקשה שעוברת לעוזר, כדי שלא ימציא מחירים.</p>`:`<p>המחירון עוד ריק. אפשר להוסיף עבודות מוכנות לתחום ולקבוע מחיר לכל אחת.</p><button class="go" data-pt="cat">לבחור עבודות לתחום</button>`)+S.prices.map((p,i)=>`<div class="it"><input class="n" id="p-n${i}" data-p="${i}.name" value="${esc(p.name)}" aria-label="עבודה"><button class="x" data-pdel="${i}" aria-label="מחיקת ${esc(p.name)}">×</button><input id="p-u${i}" data-p="${i}.unit" value="${esc(p.unit)}" aria-label="יחידה"><div class="c"><input id="p-p${i}" data-p="${i}.price" type="number" min="0" inputmode="decimal" value="${+p.price>0?esc(p.price):''}" placeholder="0" aria-label="מחיר"><span>₪ ליחידה</span></div></div>`).join('')+`<button class="alt" data-do="addprice">להוסיף עבודה משלי</button>`)},
-settings:()=>`<h1>הגדרות</h1>${CUT}<h2>פרטי העסק</h2>${bizForm()}<h2>מספור ההצעות</h2><label>מספר ההצעה הבאה<input id="b-no" type="number" min="1" max="999999999" step="1" inputmode="numeric" value="${nextNo()}"></label><p class="s" id="no-h">משם ממשיכים לספור לבד. מספרים של הצעות קיימות לא משתנים.</p><h2>עוזר ה-AI שלי</h2>${picks()}${err()}<h2>לקוחות דוגמה</h2>${S.quotes.some(q=>q.demo)?'<p class="s">מסומנים "דוגמה", בלי מספר טלפון, ולא תופסים מספר הצעה.</p><button class="alt" data-do="undemo">להסיר את הדוגמאות</button>':'<p class="s">חמש הצעות במצבים שונים, כדי לראות איך הכול נראה.</p><button class="alt" data-do="demo">להוסיף לקוחות דוגמה</button>'}<button class="text" data-do="signout">יציאה מהחשבון</button>`,
+settings:()=>`<h1>הגדרות</h1>${CUT}<h2>פרטי העסק</h2>${bizForm()}<h2>מספור ההצעות</h2><label>מספר ההצעה הבאה<input id="b-no" type="number" min="1" max="999999999" step="1" inputmode="numeric" value="${nextNo()}"></label><p class="s" id="no-h">משם ממשיכים לספור לבד. מספרים של הצעות קיימות לא משתנים.</p><h2>עוזר ה-AI שלי</h2>${picks()}${chatBox()}${err()}${backupBox()}<h2>לקוחות דוגמה</h2>${S.quotes.some(q=>q.demo)?'<p class="s">מסומנים "דוגמה", בלי מספר טלפון, ולא תופסים מספר הצעה.</p><button class="alt" data-do="undemo">להסיר את הדוגמאות</button>':'<p class="s">חמש הצעות במצבים שונים, כדי לראות איך הכול נראה.</p><button class="alt" data-do="demo">להוסיף לקוחות דוגמה</button>'}<button class="text" data-do="signout">יציאה מהחשבון</button>`,
 edit:()=>{const q=cur(),t=total(q);return hd(['למי ההצעה?','מה עושים?','נוסח ותנאים'][S.step-1],'home','כל ההצעות','<button class="peek" data-go="view">תצוגה מקדימה</button>')+steps()+(S.step===1?CUT+`<button class="alt" data-do="contact">לבחור מאנשי הקשר</button>${S.pick!==''&&!hasContacts()?contactList():''}<label>שם הלקוח<input id="q-client" data-q="client" value="${esc(q.client)}"></label><label>טלפון<input id="q-phone" data-q="phone" type="tel" dir="ltr" value="${esc(q.phone)}" placeholder="050-5550111"></label><label class="ck"><input type="checkbox" id="q-wa" data-ck="wa" ${q.wa!==false?'checked':''}><span>לשלוח בוואטסאפ ישירות למספר הזה</span></label><label>שם ההצעה<input id="q-title" data-q="title" value="${esc(q.title)}" placeholder="למשל: שיפוץ חדר אמבטיה"></label><label>כתובת העבודה<input id="q-place" data-q="place" value="${esc(q.place)}"></label>${err()}<button class="go" data-do="s2">להמשיך</button><button class="text" data-do="delq">למחוק את ההצעה</button>`
 :S.step===2?`${flip(q)}${helper()}${CUT}${S.note&&!S.at?`<div class="row"><p role="status">${S.note}</p>${S.undo?'<button class="text" data-do="undo">ביטול</button>':''}</div>`:''}${isGen(q)?general(q):`<div id="items" style="display:grid;gap:10px">${q.items.map(item).join('')}</div>`}${q.items.length||q.gen?'':`<h2>להתחיל מהצעה מוכנה</h2><div class="chips lite">${kind().packs.map((p,i)=>`<button data-fill="${i}">${p[0]}</button>`).join('')}</div>`}${isGen(q)?'':`<label>להוסיף עבודה<select id="add"><option value="">לבחור עבודה</option><option value="new">עבודה אחרת</option>${S.prices.length?`<optgroup label="המחירון שלי">${S.prices.filter(p=>p.name).map(p=>`<option value="${esc(p.name)}">${esc(p.name)}, ${nis(p.price)}</option>`).join('')}</optgroup>`:''}${Object.entries(kind().cats).map(([k,l])=>`<optgroup label="${k}">${l.map(x=>`<option value="${esc(x[0])}">${x[0]}</option>`).join('')}</optgroup>`).join('')}</select></label>`}<div class="row"><h2>סה"כ${q.vat?' כולל מע"מ':''}</h2><h2 id="tot">${nis(t.all)}</h2></div>${S.at?'':err()}<button class="go" data-do="s3">להמשיך</button>`
 :CUT+`<section class="look"><h2>איך הלקוח יראה את ההצעה?</h2><div class="three">${[['full','מפורטת'],['general','כללית'],['custom','לפי בחירה']].map(([k,t])=>`<button class="pick" data-mode="${k}" aria-pressed="${(q.mode||'full')===k}"><b>${t}</b></button>`).join('')}</div><p class="s">${{full:'כל העבודות, עם פירוט, כמויות ומחיר לכל אחת.',general:'תיאור כללי אחד ומחיר סופי, בלי חלוקה לעבודות. את התיאור והמחיר כותבים בשלב העבודות.',custom:'מסמנים מה יופיע. המחיר הסופי ותנאי התשלום מופיעים תמיד.'}[q.mode||'full']}</p>${q.mode==='custom'?`<div class="cks">${Object.entries(PARTS).map(([k,t])=>{const s=showOf(q),sub=['desc','qty','price'].includes(k);return sub&&!s.items?'':`<label class="ck ${sub?'sub':''}"><input type="checkbox" id="s-${k}" data-show="${k}" ${s[k]?'checked':''}><span>${t}</span></label>`}).join('')}</div>`:''}</section><label>פתיחה ללקוח<textarea class="g" id="q-intro" data-q="intro" rows="2">${esc(q.intro)}</textarea></label><label>מהלך העבודה<textarea class="g" id="q-plan" data-q="plan" rows="2">${esc(q.plan)}</textarea></label><label>תשלום<select id="q-pay" data-q="pay">${kind().pay.map(p=>`<option ${p===q.pay?'selected':''}>${p}</option>`).join('')}</select></label><label>מה לא כלול<textarea id="q-excl" data-q="excl" class="g" rows="2" placeholder="למשל: חומרי גמר, היתרים">${esc(q.excl)}</textarea></label><label>הערות<textarea class="g" id="q-notes" data-q="notes" rows="2">${esc(q.notes)}</textarea></label><p class="s">מה שכתוב כאן מחייב אותך מול הלקוח. כדאי לקרוא לפני ששולחים.</p>${err()}<button class="go" data-do="preview">תצוגה מקדימה ושליחה</button>`)},
@@ -209,12 +214,34 @@ client:()=>{const q=cur(),ok=q.status==='approved',must=q.idreq==='must';return 
 `<h2>אישור וחתימה</h2><label>שם מלא<input id="c-name" autocomplete="off"></label>
 <div><div class="row"><b>חתימה באצבע</b><button class="text" data-do="wipe">לנקות</button></div><canvas id="sig" role="img" aria-label="אזור חתימה"></canvas></div><p class="bad" role="alert" id="c-err"></p><button class="go" data-do="approve">לאשר ולחתום</button><p class="s">בלחיצה על הכפתור ההצעה, השם, החתימה ושעת האישור נשמרים ונשלחים לעסק.</p>`)}
 };
-const bizForm=()=>`<div class="logorow">${logo()||'<span class="logo empty">לוגו</span>'}<div><label class="up">${S.biz.logo?'להחליף לוגו':'להעלות לוגו'}<input id="b-logo" type="file" accept="image/*"></label>${S.biz.logo?'<button class="text" data-do="nologo">להסיר</button>':''}<p class="s">יופיע בהצעה, ב-PDF ובמסך הלקוח.</p></div></div><label>שם העסק<input id="b-name" data-b="name" value="${esc(S.biz.name)}" placeholder="למשל: כהן שיפוצים"></label><label>טלפון<input id="b-phone" data-b="phone" type="tel" dir="ltr" value="${esc(S.biz.phone)}" placeholder="050-5550100"></label><label>סוג העוסק<select id="b-vat" data-b="vat"><option value="1" ${S.biz.vat?'selected':''}>מורשה או חברה, עם מע"מ</option><option value="" ${S.biz.vat?'':'selected'}>עוסק פטור, בלי מע"מ</option></select></label><label>מה כדאי שהלקוח יידע עליך?<textarea id="b-about" data-b="about" class="g" rows="2" placeholder="למשל: 15 שנות ניסיון, עובד לבד, מנקה בסוף כל יום">${esc(S.biz.about)}</textarea></label><p class="s">לא חובה. נכנס לבקשה מהעוזר, כדי שההצעה תישמע כמוך.</p>`;
+// "על העסק": כמה מילים, העוזר מנסח, והתשובה מודבקת בחזרה
+const A_TAIL='כתוב עכשיו את הטקסט על העסק.';
+const aboutPrompt=()=>`${again()}אני בעל מקצוע בתחום ${kind().name}. עזור לי לנסח כמה משפטים על העסק שלי, שיעזרו ללקוח להכיר אותי.
+
+מה שכתבתי:
+${S.biz.about.trim()}
+
+איך לכתוב:
+- 2 עד 4 משפטים קצרים, בגוף ראשון, בעברית פשוטה, כמו שאדם מדבר.
+- השתמש רק במה שכתבתי. אפשר לסדר, להבהיר ולהסביר מה זה נותן ללקוח.
+- אל תמציא: שנות ניסיון, הסמכות, אחריות, מחירים, זמנים או לקוחות.
+- בלי סיסמאות כמו "שירות מקצועי ואיכותי" ובלי שם העסק.
+
+החזר רק את הטקסט, בתוך בלוק קוד אחד.
+${A_TAIL}`;
+function takeAbout(raw,quiet){let t=String(raw||'').replace(/\r/g,'');const k=S.ab||={};
+ const own=t.lastIndexOf(A_TAIL);if(own>=0)t=t.slice(own+A_TAIL.length);
+ const m=t.match(/```[^\n]*\n([\s\S]*?)```/);t=(m?m[1]:t).replace(/^\s*["“”']+|["“”']+\s*$/g,'').trim();
+ if(t.length<10||t===S.biz.about.trim()){if(!quiet){k.err=own>=0?'הודבקה הבקשה שלנו ולא התשובה. צריך להעתיק את התשובה של העוזר.':'לא נמצא טקסט להדבקה. צריך להעתיק את התשובה של העוזר.';k.note='';draw()}return false}
+ k.was=S.biz.about;S.biz.about=t.slice(0,1500);S.aw=0;k.err='';k.note='הטקסט הוחלף. כדאי לוודא שהכול נכון, כי הוא נכנס להצעות.';draw();$('b-about').scrollIntoView({block:'center'});return true}
+const aboutHelp=()=>{const a=ai(),k=S.ab||{};if(!a)return'';
+ return`<div class="ab">${k.note?`<div class="row"><p role="status">${k.note}</p>${k.was!==undefined?'<button class="text" data-do="unabout">ביטול</button>':''}</div>`:''}${k.err?`<p class="bad" role="alert">${k.err}</p>`:''}<a class="${S.aw?'text':'alt'}" id="ajump" href="${a[1]}" target="_blank" rel="noopener">${S.aw?`להעתיק שוב ולפתוח את ${a[0]}`:`לנסח עם ${a[0]}`}</a>${S.aw?`${canRead()?`<button class="go" data-do="aclip">להדביק את התשובה מ-${a[0]}</button>`:''}<label>${canRead()?'או להדביק ידנית':`להדביק כאן את התשובה מ-${a[0]}`}<textarea id="a-paste" rows="2" placeholder="הטקסט ייכנס לשדה לבד"></textarea></label>`:''}</div>`};
+const bizForm=()=>`<div class="logorow">${logo()||'<span class="logo empty">לוגו</span>'}<div><label class="up">${S.biz.logo?'להחליף לוגו':'להעלות לוגו'}<input id="b-logo" type="file" accept="image/*"></label>${S.biz.logo?'<button class="text" data-do="nologo">להסיר</button>':''}<p class="s">יופיע בהצעה, ב-PDF ובמסך הלקוח.</p></div></div><label>שם העסק<input id="b-name" data-b="name" value="${esc(S.biz.name)}" placeholder="למשל: כהן שיפוצים"></label><label>טלפון<input id="b-phone" data-b="phone" type="tel" dir="ltr" value="${esc(S.biz.phone)}" placeholder="050-5550100"></label><label>סוג העוסק<select id="b-vat" data-b="vat"><option value="1" ${S.biz.vat?'selected':''}>מורשה או חברה, עם מע"מ</option><option value="" ${S.biz.vat?'':'selected'}>עוסק פטור, בלי מע"מ</option></select></label><label>מה כדאי שהלקוח יידע עליך?<textarea id="b-about" data-b="about" class="g" rows="2" placeholder="למשל: 15 שנות ניסיון, עובד לבד, מנקה בסוף כל יום">${esc(S.biz.about)}</textarea></label><p class="s">לא חובה. מספיק לכתוב כמה מילים${ai()?` ו-${ai()[0]} ינסח`:''}. נכנס לבקשה מהעוזר, כדי שההצעה תישמע כמוך.</p>${aboutHelp()}`;
 const sheet=()=>{const q=S.view==='home'&&!S.sel&&S.menu&&S.quotes.find(q=>q.id===S.menu);return q?`<div class="over"><button class="scrim" data-act="close" aria-label="סגירה"></button><section class="pop" role="dialog" aria-modal="true" aria-label="פעולות: ${esc(q.client||'בלי שם')}"><div class="q"><i style="background:${TINTS[q.id%4]}">${esc((q.client||'?').trim()[0]||'?')}</i><b>${esc(q.client||'בלי שם')}</b><b>${nis(total(q).all)}</b><span class="s">${esc(titleOf(q))}</span><span class="tag ${q.status}">${STAT[q.status]}</span></div>${acts(q)}<button class="alt" data-act="close">סגירה</button></section></div>`:''};
 const TABS={home:'<path d="M7.500 3.500h7l4 4v11a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM9 11h6M9 15h4"/>',prices:'<path d="M17.500 8V5.500a2 2 0 0 0-2-2h-10a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2h-13a2 2 0 0 1-2-2M20.500 12.500H17a1.750 1.750 0 0 0 0 3.500h3.500"/>',settings:'<circle cx="12" cy="12" r="2.800"/><path d="M12 3l2 2.600 3.300-.4.900 3.200 2.800 1.700L19.700 12l1.300 1.900-2.800 1.700-.9 3.200-3.300-.4L12 21l-2-2.600-3.300.4-.9-3.200L3 13.900 4.300 12 3 10.100l2.800-1.700.9-3.200 3.300.4z"/>'};
 const draw=()=>{if(['edit','view','client'].includes(S.view)&&!cur())S.view='home';{const [h,b]=V[S.view]().split(CUT);app.innerHTML=`<header class="head${S.view==='home'?' home':''}">${h}</header><div class="sheet">${b}</div>`}
  ready=S.view==='view'&&(S.share.image||S.share.pdf)&&!(cur().status==='draft'&&missing(cur()))?files(cur()):null;ready?.catch(()=>{});sigInit();document.querySelectorAll('.chips').forEach(c=>{const a=c.querySelector('[aria-pressed=true],[aria-current]');if(a){const r=a.getBoundingClientRect(),b=c.getBoundingClientRect();if(r.left<b.left)c.scrollLeft-=b.left-r.left+20}});$('over').innerHTML=sheet();document.documentElement.classList.toggle('lock',!!$('over').firstChild);$('nav').innerHTML=['home','prices','settings'].includes(S.view)?`<nav><div>${[['home','הצעות'],['prices','מחירון'],['settings','הגדרות']].map(([v,t])=>`<button data-go="${v}" ${v===S.view?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TABS[v]}</svg>${t}</button>`).join('')}</div></nav>`:'';save()};
-const go=v=>{S.view=v;S.undo=S.sel=S.trash=null;S.menu=S.rem=S.sure=0;S.err='';S.note='';S.at=0;draw();scrollTo(0,0)};
+const go=v=>{S.view=v;S.bk=S.ab=null;S.undo=S.sel=S.trash=null;S.menu=S.rem=S.sure=0;S.err='';S.note='';S.at=0;draw();scrollTo(0,0)};
 const fail=(m,at=0)=>{S.err=m;S.at=at;if(at)S.note='';draw();document.querySelector('[role=alert]')?.scrollIntoView({block:'center'})};
 const bad=q=>isGen(q)?!genText(q).trim()?'צריך לכתוב מה כוללת העבודה.':genNet(q)>0?'':'חסר מחיר לכל העבודה.':!q.items.length?'צריך להוסיף לפחות עבודה אחת.':q.items.some(i=>!i.name.trim()||!(+i.qty>0)||!(+i.price>0))?'לכל עבודה צריך שם, כמות ומחיר.':'';
 const step=n=>{S.step=n;go('edit')};
@@ -303,8 +330,55 @@ const DEMO=[
  {client:'דנה כץ',place:'גבעתיים',title:'חלוקת חדר בגבס',status:'sent',days:1,opened:1,items:[['קיר גבס',11,260],['נקודת חשמל',3,280],['צבע',30,38]]},
  {client:'רונית אברהם',place:'חולון',title:'החלפת ריצוף',status:'draft',days:3,remind:1,items:[['פירוק ריצוף קיים',45,70],['ריצוף',45,175],['פנלים',38,35]]},
  {client:'יוסי מזרחי',place:'בת ים',title:'חידוש חשמל בדירה',status:'draft',days:0,items:[['החלפת לוח חשמל',1,''],['נקודת חשמל',6,280],['נקודת תאורה',5,220]]}];
+// --- גיבוי ושחזור ---
+const WHAT={quotes:'הצעות',prices:'מחירון',all:'הכול'};
+const count=(n,one,many)=>n===1?one:`${n} ${many}`;
+const realQuotes=()=>S.quotes.filter(q=>!q.demo);
+const makeBackup=w=>JSON.parse(JSON.stringify({app:'maestro',v:1,at:Date.now(),what:w,...(w!=='prices'?{quotes:realQuotes()}:{}),...(w!=='quotes'?{prices:S.prices}:{}),...(w==='all'?{settings:{kind:S.kind,ai:S.ai,biz:S.biz,share:S.share,look:S.look,chat:S.chat,no:nextNo()}}:{})}));
+// קובץ שמגיע מבחוץ: לוקחים רק שדות מוכרים, בסוג הנכון
+const str=(v,n=5000)=>typeof v==='string'||typeof v==='number'?String(v).slice(0,n):'',nn=v=>v===''||v==null||!(+v>=0)||!isFinite(v)?'':+v,time=v=>Number.isFinite(v)?v:null;
+const isImg=v=>typeof v==='string'&&v.length<9e5&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';
+const cleanShow=o=>o&&typeof o==='object'?Object.fromEntries(Object.keys(PARTS).map(k=>[k,o[k]!==false])):null,cleanMode=m=>['general','custom'].includes(m)?m:'full';
+const cleanPrice=p=>({name:str(p?.name,200),unit:str(p?.unit,40)||'יח׳',price:nn(p?.price)});
+function cleanQuote(o){if(!o||typeof o!=='object'||!Object.hasOwn(STAT,o.status)||!Array.isArray(o.items))return null;
+ const q={no:Math.floor(nn(o.no??o.id))||0,id:0,status:o.status,at:time(o.at)??Date.now(),vat:!!o.vat,wa:o.wa!==false,mode:cleanMode(o.mode),show:cleanShow(o.show),idreq:'no',openedAt:time(o.openedAt),
+  token:/^[a-z0-9]{20,40}$/.test(o.token)?o.token:store.newToken(),remind:/^\d{4}-\d\d-\d\d$/.test(o.remind)?o.remind:'',
+  items:o.items.slice(0,300).filter(i=>i&&typeof i==='object').map(i=>({name:str(i.name,300),unit:str(i.unit,40),qty:nn(i.qty),price:nn(i.price),desc:str(i.desc),...(i.check?{check:true}:{})}))};
+ for(const k of['client','place','phone','title','pay'])q[k]=str(o[k],300);for(const k of['excl','intro','plan','notes'])q[k]=str(o[k],2e4);
+ if(o.gen!==undefined)q.gen=str(o.gen,2e4);if(o.gnet!==undefined)q.gnet=nn(o.gnet);
+ if(q.status==='approved'){q.by=str(o.by,80);q.byAt=time(o.byAt);q.sig=isImg(o.sig)}
+ return q.no?q:null}
+function readBackup(t){let d;try{d=JSON.parse(t)}catch{return null}if(d?.app!=='maestro'||d.v!==1)return null;
+ const r={at:time(d.at)};if(Array.isArray(d.quotes))r.quotes=d.quotes.map(cleanQuote).filter(Boolean);if(Array.isArray(d.prices))r.prices=d.prices.map(cleanPrice).filter(p=>p.name);
+ const g=d.settings,b=g?.biz;if(b&&typeof b==='object')r.settings={kind:KINDS.some(k=>k.id===g.kind)?g.kind:S.kind,chat:Object.fromEntries(Object.keys(AIS).map(k=>[k,chatLink(k,g.chat?.[k])]).filter(x=>x[1])),ai:Object.hasOwn(AIS,g.ai)||g.ai==='none'?g.ai:S.ai,no:Math.min(999999999,Math.floor(nn(g.no))||0),look:g.look?{mode:cleanMode(g.look.mode),show:cleanShow(g.look.show)}:null,share:g.share&&Object.keys(NAMES).some(k=>g.share[k]===true)?Object.fromEntries(Object.keys(NAMES).map(k=>[k,g.share[k]===true])):S.share,biz:{name:str(b.name,200),phone:str(b.phone,40),vat:!!b.vat,about:str(b.about),email:str(b.email,200),logo:isImg(b.logo)}};
+ return r.quotes||r.prices||r.settings?r:null}
+const has=(r,k)=>k==='all'?!!(r.quotes&&r.prices&&r.settings):!!r[k];
+const bkPicks=(attr,on,r)=>`<div class="three">${Object.entries(WHAT).map(([k,t])=>`<button class="pick" ${attr}="${k}" aria-pressed="${on===k}" ${r&&!has(r,k)?'disabled':''}><b>${t}</b></button>`).join('')}</div>`;
+const backupBox=()=>{const k=S.bk,r=k?.file,Q=realQuotes().length,p=n=>count(n,'עבודה אחת במחירון','עבודות במחירון'),h=n=>count(n,'הצעה אחת','הצעות');
+ return`<button class="fold" data-do="bk" aria-expanded="${!!k}"><h2>גיבוי ושחזור</h2><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>${!k?'':`<section class="look" id="bk">${k.note?`<div class="row"><p role="status">${k.note}</p>${k.was?'<button class="text" data-do="unrestore">ביטול</button>':''}</div>`:''}
+<h2>מה לגבות?</h2>${bkPicks('data-bw',k.w)}<p class="s">${{quotes:`${h(Q)}, כולל לקוחות וחתימות.`,prices:`${p(S.prices.length)}.`,all:`${h(Q)}, ${p(S.prices.length)}, פרטי העסק וההגדרות.`}[k.w]}${S.quotes.length>Q?' לקוחות הדוגמה לא נכנסים לגיבוי.':''}</p><button class="go" data-do="backup">לשמור גיבוי</button>${k.w==='prices'?'':'<p class="s">הקובץ כולל פרטי לקוחות ולא מוצפן. כדאי לשמור אותו במקום פרטי.</p>'}
+<h2>שחזור</h2><label class="up">${r?'לבחור קובץ אחר':'לבחור קובץ גיבוי'}<input id="bk-file" type="file" accept=".json,application/json"></label>${r?`<p>גיבוי מ-${r.at?day(r.at):'תאריך לא ידוע'}: ${[r.quotes&&h(r.quotes.length),r.prices&&p(r.prices.length),r.settings&&'פרטי העסק וההגדרות'].filter(Boolean).join(', ')}.</p><p><b>מה לשחזר?</b></p>${bkPicks('data-br',k.r,r)}<p class="s">${{quotes:'הצעות שחסרות יחזרו, וטיוטות יחזרו לגרסה שבגיבוי. הצעות שנשלחו או נחתמו לא ישתנו.',prices:'המחירים שבגיבוי יחליפו את הקיימים. עבודות שהוספת מאז יישארו.',all:'ההצעות והמחירון ישוחזרו, ופרטי העסק וההגדרות יוחלפו באלה שבגיבוי. שום הצעה לא תימחק.'}[k.r]}</p><button class="go" data-do="restore" ${k.busy?'disabled':''}>${k.busy?'משחזר':'לשחזר'}</button>`:''}</section>`}`};
+async function restoreQuotes(list){let n=0;const pub=[];
+ for(const b of list){const c=S.quotes.find(q=>!q.demo&&q.token===b.token);
+  if(c){if(c.status!=='draft'||b.status!=='draft')continue;const i=S.quotes.indexOf(c),next={...b,id:c.id};if(JSON.stringify(cleanQuote(c))!==JSON.stringify(b)){S.quotes[i]=next;n++}continue}
+  const q={...b,id:S.next=Math.max(S.next,...S.quotes.map(q=>q.id+1))};S.next=q.id+1;
+  // הצעה שנשלחה: אם נחתמה בינתיים לוקחים את החתימה, אם הקישור נמחק מפרסמים שוב, ואם הוא לא שלנו היא חוזרת כטיוטה
+  if(q.status==='sent')try{const l=await store.openLink(q.token);if(!l){await store.publish(seal(q),S.biz);pub.push(q.token)}else if(!store.isMine(l.owner))throw 0;else if(l.quote.status==='approved')Object.assign(q,{status:'approved',by:l.quote.by,byAt:l.quote.byAt,sig:l.quote.sig})}catch{q.status='draft';q.openedAt=null;q.token=store.newToken()}
+  S.quotes.push(q);n++}
+ return{n,pub}}
 const wrong=m=>{S.note=m;draw()};
 const DO={
+ async aclip(){let t='';try{t=await navigator.clipboard.readText()}catch{(S.ab||={}).err='הדפדפן חסם את הקריאה מהלוח. אפשר להדביק ידנית בשדה.';return draw()}takeAbout(t)},
+ unabout(){S.biz.about=S.ab.was;S.ab={note:'הטקסט הקודם חזר.'};draw()},
+ bk(){S.bk=S.bk?null:{w:'all',r:'all',file:null};draw()},
+ async backup(){const k=S.bk,d=makeBackup(k.w);try{await saveFile(new Blob([JSON.stringify(d)],{type:'application/json'}),`גיבוי Maestro ${WHAT[k.w]} ${ymd()}.json`);k.note='קובץ הגיבוי ירד למכשיר, לתיקיית ההורדות.'}catch{k.note='השמירה לא זמינה כאן. אפשר לנסות בדפדפן אחר.'}k.was=null;draw()},
+ async restore(){const k=S.bk,r=k.file,w=k.r;if(k.busy||!has(r,w))return;k.busy=true;k.note='';k.was=null;draw();
+  const was=JSON.parse(JSON.stringify({kind:S.kind,ai:S.ai,biz:S.biz,share:S.share,look:S.look,chat:S.chat,no:S.no??null,prices:S.prices,quotes:S.quotes})),out=[];let pub=[];
+  if(w==='all'){const{no:n,...g}=r.settings;S.no=Math.max(nextNo(),n);Object.assign(S,g);drafts();out.push('פרטי העסק')}
+  if(w!=='quotes'){for(const p of r.prices){const c=S.prices.find(x=>x.name===p.name);c?Object.assign(c,p):S.prices.push({...p})}out.push(count(r.prices.length,'עבודה אחת במחירון','עבודות במחירון'))}
+  if(w!=='prices'){const x=await restoreQuotes(r.quotes);pub=x.pub;out.push(x.n?count(x.n,'הצעה אחת','הצעות'):'אין הצעות שהיה צריך לשחזר')}
+  k.busy=false;k.was=was;k.pub=pub;k.note=`השחזור הסתיים: ${out.join(', ')}.`;draw();$('bk')?.scrollIntoView({block:'start'})},
+ unrestore(){const k=S.bk;k.pub.forEach(t=>store.unpublish(t));Object.assign(S,k.was);k.was=null;k.note='השחזור בוטל.';draw()},
  demo(){if(S.quotes.some(q=>q.demo))return;S.no=nextNo();const D=864e5;
   for(const d of DEMO){const id=S.next=Math.max(S.next,...S.quotes.map(q=>q.id+1)),at=Date.now()-d.days*D;S.next=id+1;
    S.quotes.push({id,demo:true,live:false,token:store.newToken(),client:d.client,place:d.place,title:d.title,status:d.status,at,vat:S.biz.vat,pay:kind().pay[0],excl:'',intro:'',plan:'',notes:d.notes||'',phone:'',wa:false,idreq:'no',mode:d.mode||'full',show:null,...(d.gen?{gen:d.gen,gnet:d.gnet}:{}),openedAt:d.opened?at+36e5:null,...(d.by?{by:d.by,byAt:at+D,sig:''}:{}),...(d.remind?{remind:ymd()}:{}),items:d.items.map(([n,qty,price])=>({...line(n),qty,price}))})}
@@ -353,12 +427,16 @@ const DO={
  async signout(){await store.leave()}
 };
 document.addEventListener('click',e=>{
+ if(e.target.closest('#ajump')){const k=S.ab||={};k.note='';k.was=undefined;
+  if(S.biz.about.trim().length<3){e.preventDefault();k.err='קודם לכתוב כמה מילים על העסק.';draw();return $('b-about').focus()}
+  const p=aboutPrompt(),a=ai();$('ajump').href=a[1]+(a[2]?'?'+a[2]+'='+encodeURIComponent(p):'');k.err='';S.aw=Date.now();save();
+  (navigator.clipboard?.writeText(p)||Promise.reject()).then(()=>k.note=a[2]?'הבקשה הועתקה, ואמורה להופיע שם לבד. אם לא, להדביק.':'הבקשה הועתקה. להדביק ולשלוח שם, ואז להעתיק את התשובה.',()=>k.err='ההעתקה נחסמה. אפשר לנסות שוב.').then(()=>{if(['biz','settings'].includes(S.view))draw()});return}
  if(e.target.closest('#jump')){
   if(!S.text.trim()){e.preventDefault();return fail('קודם צריך לכתוב מה צריך לעשות.',1)}
   const enc=ai()[2]&&encodeURIComponent(prompt()),fits=enc&&enc.length<6000;$('jump').href=ai()[1]+(fits?'?'+ai()[2]+'='+enc:'');S.err='';S.at=1;S.wait=Date.now();save();const p=navigator.clipboard?.writeText(prompt())||Promise.reject();
   p.then(()=>S.note='הבקשה הועתקה. '+(fits?'היא אמורה להופיע שם לבד. אם לא, להדביק.':'להדביק ולשלוח שם.'),()=>S.note='ההעתקה נחסמה. אפשר להעתיק ידנית מתוך "מה מועתק?".').then(()=>{if(S.view==='edit')draw()});return}
  const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
- if(d.go)go(d.go);else if(d.do)DO[d.do]();else if(d.menu){S.menu=S.cur=+d.menu;S.rem=S.sure=0;S.note='';draw();$('over').querySelector('.acts button')?.focus()}else if(d.act)ACT[d.act]();else if('remind' in d)setRemind(d.remind);else if(d.pickq){const id=+d.pickq;S.sel=S.sel.includes(id)?S.sel.filter(x=>x!==id):[...S.sel,id];draw()}else if(d.flip){const q=cur();if(isGen(q)!==(d.flip==='general')){q.mode=d.flip;S.look={mode:q.mode,show:q.show||null};S.err='';S.note='';S.undo=null}draw()}else if(d.mode){const q=cur();if(d.mode==='custom'&&!q.show)q.show={...showOf(q)};q.mode=d.mode;S.look={mode:q.mode,show:q.show||null};draw()}else if(d.sh){const v=!S.share[d.sh];if(v||Object.values(S.share).filter(Boolean).length>1)S.share[d.sh]=v;S.note='';draw()}else if('pt' in d){S.pt=d.pt;draw();scrollTo(0,0)}else if(d.pc){S.pc=d.pc;draw()}else if(d.cadd){const cs=kind().cats;addWork((cs[S.pc]||Object.values(cs)[0])[d.cadd]);draw()}else if(d.pack){DO.new(kind().packs[d.pack][1].map(line));cur().title=kind().packs[d.pack][0];draw()}else if(d.fill){const q=cur();q.items.push(...kind().packs[d.fill][1].map(line));q.title||=kind().packs[d.fill][0];draw()}else if('who' in d)setClient(d.who,d.tel);else if(d.step)step(+d.step);else if('f' in d){S.f=d.f;draw()}
+ if(d.go)go(d.go);else if(d.do)DO[d.do]();else if(d.menu){S.menu=S.cur=+d.menu;S.rem=S.sure=0;S.note='';draw();$('over').querySelector('.acts button')?.focus()}else if(d.act)ACT[d.act]();else if('remind' in d)setRemind(d.remind);else if(d.pickq){const id=+d.pickq;S.sel=S.sel.includes(id)?S.sel.filter(x=>x!==id):[...S.sel,id];draw()}else if(d.flip){const q=cur();if(isGen(q)!==(d.flip==='general')){q.mode=d.flip;S.look={mode:q.mode,show:q.show||null};S.err='';S.note='';S.undo=null}draw()}else if(d.bw){S.bk.w=d.bw;S.bk.note='';S.bk.was=null;draw()}else if(d.br){S.bk.r=d.br;draw()}else if(d.mode){const q=cur();if(d.mode==='custom'&&!q.show)q.show={...showOf(q)};q.mode=d.mode;S.look={mode:q.mode,show:q.show||null};draw()}else if(d.sh){const v=!S.share[d.sh];if(v||Object.values(S.share).filter(Boolean).length>1)S.share[d.sh]=v;S.note='';draw()}else if('pt' in d){S.pt=d.pt;draw();scrollTo(0,0)}else if(d.pc){S.pc=d.pc;draw()}else if(d.cadd){const cs=kind().cats;addWork((cs[S.pc]||Object.values(cs)[0])[d.cadd]);draw()}else if(d.pack){DO.new(kind().packs[d.pack][1].map(line));cur().title=kind().packs[d.pack][0];draw()}else if(d.fill){const q=cur();q.items.push(...kind().packs[d.fill][1].map(line));q.title||=kind().packs[d.fill][0];draw()}else if('who' in d)setClient(d.who,d.tel);else if(d.step)step(+d.step);else if('f' in d){S.f=d.f;draw()}
  else if(d.kind){S.kind=d.kind;draw()}else if(d.ai){S.ai=d.ai;S.err='';draw()}
  else if(d.open){S.cur=+d.open;S.text=S.paste='';cur().status==='draft'?step(2):go('view')}
  else if(d.idel){cur().items.splice(d.idel,1);draw()}else if(d.pdel){S.prices.splice(d.pdel,1);draw()}
@@ -367,6 +445,8 @@ const onEdit=()=>S.view==='edit'&&S.step===2&&ai();
 app.addEventListener('input',e=>{const {id,value,dataset:d}=e.target;
  if(id==='q-paste'&&value.trim().length-S.paste.trim().length>12)return void take(value);
  if(id==='q-text'&&(value.match(/[|│\t]/g)||[]).length>(S.text.match(/[|│\t]/g)||[]).length+2&&take(value.replace(S.text,''),true))return;
+ if(id==='ai-chat'){const v=value.trim(),l=v&&chatLink(S.ai,v),h=$('ai-chat-h');if(v&&!l){h.textContent=/\/share\//.test(v)?'זה קישור שיתוף, ואי אפשר להמשיך בו את השיחה. צריך את הכתובת שמופיעה בדפדפן כשהשיחה פתוחה.':`זו לא כתובת של שיחה ב-${AIS[S.ai][0]}. היא אמורה להיראות כך: ${chatEx[S.ai]}`;return}S.chat={...S.chat,[S.ai]:l};h.textContent=l?'נשמר. מעכשיו כל בקשה תיפתח שם.':'שיחה חדשה בכל פעם.';return save()}
+ if(id==='a-paste'){if(value.trim().length>12)takeAbout(value);return}
  if(id==='who'){S.pick=value||' ';$('wl').innerHTML=rows();return}
  if(id==='b-no'){const n=Math.floor(+value);if(!(n>0&&n<1e9)){$('no-h').textContent='צריך מספר שלם, עד 9 ספרות.';return}S.no=n;const k=nextNo();$('no-h').textContent=k===n?`ההצעה הבאה תהיה מספר ${k}.`:`המספר ${n} כבר תפוס. ההצעה הבאה תהיה מספר ${k}.`;return save()}
  if(id==='q-text'){S.text=value;$('pr').textContent=prompt()}else if(id==='q-paste')S.paste=value;
@@ -379,11 +459,16 @@ document.addEventListener('change',e=>{
  if(e.target.id==='r-date'){if(e.target.value)setRemind(e.target.value);return}
  if(e.target.dataset.show){const q=cur();q.show={...FULL,...q.show,[e.target.dataset.show]:e.target.checked};S.look={mode:q.mode,show:q.show};return draw()}
  if(e.target.dataset.ck){cur()[e.target.dataset.ck]=e.target.checked;return save()}
+ if(e.target.id==='bk-file'){const f=e.target.files[0],k=S.bk;if(!f||!k)return;k.was=null;(f.size>3e7?Promise.resolve(''):f.text()).then(t=>{const r=readBackup(t);k.file=r;k.note=r?'':'זה לא קובץ גיבוי של Maestro, או שהוא פגום.';if(r)k.r=['all','quotes','prices'].find(x=>has(r,x))||'';draw()},()=>{k.note='לא ניתן לקרוא את הקובץ.';draw()});return}
  if(e.target.id==='b-logo'){const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);img(u).then(i=>{URL.revokeObjectURL(u);if(!i)return fail('לא ניתן לקרוא את התמונה. אפשר לנסות PNG או JPG.');const k=Math.min(1,360/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.max(1,i.width*k);c.height=Math.max(1,i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);S.biz.logo=c.toDataURL('image/png');S.err='';draw()});return}
  if(e.target.id!=='add'||!e.target.value)return;const v=e.target.value;cur().items.push(v==='new'?{name:'',unit:'יח׳',qty:1,price:'',desc:''}:line(v));draw()});
 document.addEventListener('paste',e=>{if(!onEdit()||e.target.closest?.('input,textarea'))return;const t=e.clipboardData?.getData('text');if(t)take(t)});
 // חזרה מהעוזר: אם הדפדפן כבר מרשה, קוראים מהלוח לבד. אחרת השדה מוכן להדבקה.
-const returned=async()=>{if(document.hidden||!S.wait||!onEdit())return;
+const returned=async()=>{
+ if(!document.hidden&&S.aw&&['biz','settings'].includes(S.view)){
+  if(canRead())try{if((await navigator.permissions.query({name:'clipboard-read'})).state==='granted'&&takeAbout(await navigator.clipboard.readText(),true))return}catch{}
+  return $('a-paste')?.scrollIntoView({block:'center'})}
+ if(document.hidden||!S.wait||!onEdit())return;
  if(canRead())try{if((await navigator.permissions.query({name:'clipboard-read'})).state==='granted'&&take(await navigator.clipboard.readText(),true))return}catch{}
  const p=$('q-paste');p?.scrollIntoView({block:'center'});p?.focus({preventScroll:true})};
 document.addEventListener('visibilitychange',returned);addEventListener('focus',returned);
@@ -394,9 +479,10 @@ async function enter(u){
  S=fresh();S.view='wait';draw();patience();let d;try{d=await store.load()}catch{S.view='login';return fail('לא הצלחנו לטעון את הנתונים. צריך לבדוק את החיבור ולנסות שוב.')}
  let ui={};try{ui=JSON.parse(localStorage.getItem(LOCAL))||{}}catch{}
  const f=fresh();S={...f,...d,biz:{...f.biz,...d.biz},share:{...f.share,...d.share}};S.quotes.forEach(q=>{if(q.demo)q.token||=store.newToken()});
- // נפתח תמיד במסך הראשי, חוץ מחזרה מהעוזר באמצע ניסוח
+ // נפתח תמיד במסך הראשי, חוץ מחזרה מהעוזר בתוך שעה
  const mid=ui.view==='edit'&&ui.wait&&Date.now()-ui.wait<36e5&&S.quotes.some(q=>q.id===ui.cur);
- if(mid)Object.assign(S,ui);else S.view=!S.kind?'kind':S.biz.name.trim()&&S.ai?'home':'biz';
+ const back=ui.aw&&Date.now()-ui.aw<36e5&&['biz','settings'].includes(ui.view)&&S.kind;
+ if(mid)Object.assign(S,ui,{aw:0});else if(back)Object.assign(S,{view:ui.view,aw:ui.aw});else S.view=!S.kind?'kind':S.biz.name.trim()&&S.ai?'home':'biz';
  draw();
  stop=store.watchLinks(l=>{let ch=0;for(const x of l){const q=S.quotes.find(q=>q.token===x.token);if(!q||q.status==='draft')continue;if(q.status!==x.status||(q.openedAt||null)!==x.openedAt){Object.assign(q,x);ch=1}}if(ch){store.save(S);if(['home','view'].includes(S.view))draw()}});
 }

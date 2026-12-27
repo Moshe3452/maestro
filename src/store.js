@@ -20,7 +20,7 @@ export const signIn = () => DEV
 export async function leave() { await flush(); await signOut(auth); }
 
 const plain = o => JSON.parse(JSON.stringify(o));
-const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, look: S.look, no: S.no, next: S.next });
+const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, look: S.look, chat: S.chat, no: S.no, next: S.next });
 const millis = t => t?.toMillis?.() ?? null;
 
 export async function load() {
@@ -35,16 +35,20 @@ export function save(S) { if (!uid) return; state = S; clearTimeout(timer); time
 // כותב רק מסמכים שהשתנו
 export async function flush() {
   clearTimeout(timer); if (!uid || !state) return;
-  const now = { root: JSON.stringify(root(state)) }, S = state, batch = writeBatch(db); let n = 0;
+  const now = { root: JSON.stringify(root(state)) }, S = state, ops = [];
   for (const q of S.quotes) now['q' + q.id] = JSON.stringify(q);
   const ref = k => k === 'root' ? doc(db, 'biz', uid) : doc(db, 'biz', uid, 'quotes', k.slice(1));
-  for (const k in now) if (now[k] !== saved[k]) { batch.set(ref(k), JSON.parse(now[k])); n++; }
-  for (const k in saved) if (!(k in now)) { batch.delete(ref(k)); n++; }
-  if (!n) return;
+  for (const k in now) if (now[k] !== saved[k]) ops.push(b => b.set(ref(k), JSON.parse(now[k])));
+  for (const k in saved) if (!(k in now)) ops.push(b => b.delete(ref(k)));
+  if (!ops.length) return;
   const before = saved; saved = now;
-  try { await batch.commit(); } catch (e) { saved = before; onError(e); }
+  try {
+    // במנות, כי יש מגבלה על גודל כתיבה אחת (למשל אחרי שחזור גדול)
+    for (let i = 0; i < ops.length; i += 100) { const b = writeBatch(db); ops.slice(i, i + 100).forEach(f => f(b)); await b.commit(); }
+  } catch (e) { saved = before; onError(e); }
 }
 
+export const isMine = owner => owner === uid;
 export const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 // ללקוח עוברים רק השדות שבהצעה עצמה. בלי טלפון, תזכורות או הערות פנימיות
 const PUB = ['id', 'client', 'place', 'at', 'vat', 'pay', 'intro', 'plan', 'excl', 'notes', 'title', 'sealed', 'net', 'list', 'gen'];
