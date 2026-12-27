@@ -12,7 +12,7 @@ with P() as p:
         print(i,g.locator('.tag,h1').first.inner_text(),'share' if g.locator('.share').count() else 'no share',g.locator('[data-sh]').count(),g.locator('.sheet > .bad').count())
         c('.back')
     c('.q >> nth=2');g.screenshot(path=O+'m5.png',full_page=True);c('[data-do=copy]');g.wait_for_timeout(1300);u=g.evaluate('navigator.clipboard.readText()').split()[-1];x=page(mk(),'demo client');x.goto(u);x.wait_for_selector('#sig');print('demo link opens','משפחת' in x.content() or 'דנה' in x.content());g.wait_for_selector('text=הלקוח פתח');print('demo opened seen')
-    c('.back');c('.q >> nth=4');print('approved demo msg has link','/h/' in g.inner_text('.share .msg'));c('.back')
+    c('.back');c('.q >> nth=4');print('approved demo has link','/h/' in g.inner_text('.share'));c('.back')
     c('[data-go=settings]');print('next no',g.input_value('#b-no'));g.fill('#b-no','2500');print(g.inner_text('#no-h'));g.screenshot(path=O+'m2.png',full_page=True);c('[data-go=home]')
     c('[data-do=new]');g.fill('#q-client','רותי');c('[data-do=s2]');c('[data-flip=general]');g.screenshot(path=O+'m3.png',full_page=True)
     c('[data-do=s3]');print('blocked:',g.inner_text('[role=alert]'));g.fill('#q-gen','צביעת סלון ושני חדרים');c('[data-do=s3]');print('blocked:',g.inner_text('[role=alert]'));g.fill('#q-gnet','4000');print('total',g.inner_text('#tot'),'alerts',g.locator('[role=alert]').count());g.screenshot(path=O+'m4.png',full_page=True)

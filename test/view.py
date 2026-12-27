@@ -11,7 +11,7 @@ with P() as p:
     c('.peek');print('full lines',g.locator('.paper .line').count());full=g.locator('.tot strong').last.inner_text();c('[data-step="3"]')
     c('[data-mode=general]');c('.peek');print('general lines',g.locator('.paper .line').count(),g.locator('.tot strong').last.inner_text()==full);g.screenshot(path=O+'4.png');c('[data-step="3"]')
     c('[data-mode=custom]');print('parts',g.locator('.cks .ck').all_inner_texts());c('#s-items');c('#s-desc');c('#s-notes');print([ (k,g.is_checked('#s-'+k)) for k in ['items','desc','qty','price','notes']]);g.screenshot(path=O+'5.png',full_page=True);c('.peek');t=g.inner_text('.paper');print('custom: unit price hidden',  '1,234' not in t,'notes hidden','הערה גלויה' not in t,'total same',full in t);g.screenshot(path=O+'6.png',full_page=True)
-    c('[data-sh=image]');c('[data-sh=pdf]');got=[];g.on('download',lambda d:got.append(d));c('[data-do=keep]');g.wait_for_selector('[role=status]');g.wait_for_timeout(700)
+    c('[data-sh=image]');c('[data-sh=pdf]');got=[];g.on('download',lambda d:got.append(d));c('[data-do=share]');g.wait_for_selector('[role=status]');g.wait_for_timeout(700)
     for i,d in enumerate(got):d.save_as(O+f'd{i}'+('.pdf' if d.suggested_filename.endswith('pdf') else '.png'))
     print([d.suggested_filename for d in got])
     c('[data-do=copy]');g.wait_for_timeout(1200);url=g.evaluate('navigator.clipboard.readText()').split()[-1];print(g.evaluate('navigator.clipboard.readText()')[:70])
