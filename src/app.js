@@ -182,7 +182,7 @@ ${S.note&&S.at?`<p role="status">${S.note}</p>`:''}${S.at?err():''}
 
 const V={
 login:()=>`<h1>Maestro</h1><p>הצעות מחיר מהטלפון, עד החתימה.</p><p class="s">כותבים או מקליטים מה צריך לעשות, שולחים ללקוח בוואטסאפ, והוא חותם באצבע.</p>`+CUT+`${err()}<button class="go" data-do="signin">כניסה עם Google</button><p class="s">הנתונים שמורים בחשבון שלך ונגישים רק לך.</p>`,
-wait:()=>`<h1>רק רגע</h1>`+CUT+'<p>טוען את הנתונים.</p>',
+wait:()=>`<h1>רק רגע</h1>`+CUT+(S.slow?'<p>הטעינה נמשכת יותר מהרגיל. אפשר לבדוק את החיבור ולנסות שוב.</p><button class="go" data-do="reload">לנסות שוב</button>':'<p>טוען את הנתונים.</p>'),
 gone:()=>`<h1>ההצעה לא זמינה</h1>`+CUT+'<p>ייתכן שהקישור הוחלף, שההצעה עודכנה או שפג תוקפה. כדאי לבקש קישור חדש ממי ששלח אותה.</p>',
 kind:()=>`<h1>מה תחום העסק שלך?</h1><p class="s">לפי התחום נכין מחירון ותנאי תשלום.</p>`+CUT+KINDS.map(k=>`<button class="pick kindp" data-kind="${k.id}" aria-pressed="${S.kind===k.id}">${ICON}<span><b>${k.name}</b><span class="s">${k.desc}</span></span></button>`).join('')+`<p class="s">תחומים נוספים יתווספו בהמשך.</p><button class="go" data-go="biz" ${S.kind?'':'disabled'}>להמשיך</button>`,
 biz:()=>hd('פרטי העסק','kind','תחום העסק')+CUT+bizForm()+`<h2>באיזה עוזר AI יש לך שימוש?</h2>${picks()}<p class="s">ההצעות ינוסחו בחשבון שלך. אפשר להחליף בכל רגע.</p>${err()}<button class="go" data-do="enter">כניסה לשירות</button>`,
@@ -288,6 +288,7 @@ const DO={
  seldel(){trash(S.sel);S.sel=null;draw()},
  untrash(){const old=S.quotes;S.quotes=S.trash.was;S.quotes.forEach(q=>{if(q.status==='sent'&&!old.includes(q))store.publish(seal(q),S.biz).catch(()=>{})});S.trash=null;draw()},
  enter(){if(!S.biz.name.trim())return fail('צריך למלא את שם העסק.');if(!S.ai)return fail('צריך לבחור עוזר, או "בלי AI".');drafts();go('home')},
+ reload(){location.reload()},
  new(items=[],excl=''){const q={id:S.next=Math.max(S.next,...S.quotes.map(q=>q.id+1)),client:'',place:'',status:'draft',at:Date.now(),vat:S.biz.vat,pay:kind().pay[0],excl,intro:'',plan:'',notes:'',title:'',mode:S.look?.mode||'full',show:S.look?.show||null,phone:'',wa:true,idreq:'no',token:store.newToken(),items};S.quotes.push(q);S.next=q.id+1;S.cur=q.id;S.text=S.paste='';step(1)},
  s2(){cur().client.trim()?step(2):fail('חסר שם הלקוח.')},
  s3(){const m=bad(cur());m?fail(m):step(3)},
@@ -353,7 +354,7 @@ const TOKEN=(location.pathname.match(/^\/h\/([a-z0-9]{20,40})$/)||[])[1],CLIENT=
 let stop=null;
 async function enter(u){
  stop?.();stop=null;if(!u){S=fresh();S.view='login';return draw()}
- S=fresh();S.view='wait';draw();let d;try{d=await store.load()}catch{S.view='login';return fail('לא הצלחנו לטעון את הנתונים. צריך לבדוק את החיבור ולנסות שוב.')}
+ S=fresh();S.view='wait';draw();patience();let d;try{d=await store.load()}catch{S.view='login';return fail('לא הצלחנו לטעון את הנתונים. צריך לבדוק את החיבור ולנסות שוב.')}
  let ui={};try{ui=JSON.parse(localStorage.getItem(LOCAL))||{}}catch{}
  const f=fresh();S={...f,...d,biz:{...f.biz,...d.biz},share:{...f.share,...d.share}};
  // נפתח תמיד במסך הראשי, חוץ מחזרה מהעוזר באמצע ניסוח
@@ -362,8 +363,9 @@ async function enter(u){
  draw();
  stop=store.watchLinks(l=>{let ch=0;for(const x of l){const q=S.quotes.find(q=>q.token===x.token);if(!q||q.status==='draft')continue;if(q.status!==x.status||(q.openedAt||null)!==x.openedAt){Object.assign(q,x);ch=1}}if(ch){store.save(S);if(['home','view'].includes(S.view))draw()}});
 }
+const patience=()=>setTimeout(()=>{if(S.view==='wait'){S.slow=1;draw()}},8000);
 (async()=>{
- S.view='wait';draw();
+ S.view='wait';draw();patience();
  try{await store.init(e=>{console.error(e);if(!CLIENT&&S.view!=='login'){S.note='השמירה לא הצליחה. צריך לבדוק את החיבור.';if(S.view==='home')draw()}})}catch{S.view=CLIENT?'gone':'login';return CLIENT?draw():fail('השירות לא זמין כרגע.')}
  if(!CLIENT)return store.watchUser(enter);
  let once=0;store.watchUser(async()=>{if(once++)return;let r=null;try{r=TOKEN&&await store.openLink(TOKEN)}catch{}

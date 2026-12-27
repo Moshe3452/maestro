@@ -24,3 +24,4 @@ with P() as p:
     c('[data-menu] >> nth=1');print('open menus',g.locator('.acts').count(),g.locator('.pop b').first.inner_text());g.screenshot(path=O+'7.png');g.keyboard.press('Escape');print('closed',g.locator('.acts').count());c('[data-menu] >> nth=0');c('[data-act=remind]');c('[data-remind] >> nth=0');print(g.inner_text('[role=status]'),g.locator('.acts').count(),g.evaluate('document.documentElement.scrollWidth'))
     c('[data-menu] >> nth=0');c('[data-act=del]');print(g.inner_text('[role=status]'),g.locator('.q').count())
     c('[data-do=new]');print('look remembered');g.fill('#q-client','א');c('[data-step="3"]');print(g.locator('[data-mode=custom]').get_attribute('aria-pressed'))
+    y2=mk();h=page(y2,'slow');h.add_init_script("window.TEST_USER='slow'");h.route('**/google.firestore.v1.Firestore/**',lambda r:None);h.goto(B);h.click('[data-do=signin]');h.wait_for_selector('[data-do=reload]',timeout=15000);print('slow load offers retry')
