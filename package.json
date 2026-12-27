@@ -4,7 +4,7 @@
  "description": "",
  "scripts": {
   "build": "node build.mjs",
-  "test": "node build.mjs --dev && firebase emulators:exec --project demo-pro \"node test/rules.mjs && python3 test/e2e.py\"",
+  "test": "node build.mjs --dev && firebase emulators:exec --project demo-pro \"node test/rules.mjs && python3 test/e2e.py && python3 test/view.py\"",
   "deploy": "node build.mjs && firebase deploy --only hosting,firestore"
  },
  "keywords": [],

@@ -20,7 +20,7 @@ export const signIn = () => DEV
 export async function leave() { await flush(); await signOut(auth); }
 
 const plain = o => JSON.parse(JSON.stringify(o));
-const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, next: S.next });
+const root = S => plain({ kind: S.kind, ai: S.ai, biz: S.biz, prices: S.prices, share: S.share, look: S.look, next: S.next });
 const millis = t => t?.toMillis?.() ?? null;
 
 export async function load() {
@@ -47,10 +47,11 @@ export async function flush() {
 
 export const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 // ללקוח עוברים רק השדות שבהצעה עצמה. בלי טלפון, תזכורות או הערות פנימיות
-const PUB = ['id', 'client', 'place', 'at', 'vat', 'pay', 'intro', 'plan', 'excl', 'notes'];
+const PUB = ['id', 'client', 'place', 'at', 'vat', 'pay', 'intro', 'plan', 'excl', 'notes', 'title', 'sealed', 'net', 'list'];
 export function publish(q, biz) {
   const quote = plain(Object.fromEntries(PUB.map(k => [k, q[k] ?? ''])));
-  quote.items = q.items.map(i => ({ name: i.name || '', qty: +i.qty || 0, unit: i.unit || '', price: +i.price || 0, desc: i.desc || '' }));
+  // ההצעה מגיעה לכאן כבר בלי החלקים שהעסק בחר להסתיר
+  quote.items = q.items.map(i => ({ name: i.name, qty: i.qty, unit: i.unit, price: i.price, sum: i.sum, desc: i.desc }));
   return setDoc(doc(db, 'links', q.token), { owner: uid, status: 'sent', expires: Timestamp.fromMillis(q.at + 14 * 864e5), quote,
     biz: { name: biz.name || '', phone: biz.phone || '', logo: biz.logo || '' }, sig: '', by: '', byAt: null, openedAt: null }).catch(e => { onError(e); throw e; });
 }
